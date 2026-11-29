@@ -22,7 +22,6 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
         mainText=html.escape(tweetData['translation']["text"])
         
     content+=f"<p>{mainText}</p>"
-    content += f"<code>{likesdisp}</code>\n\n"
 
     attachments=[]
     if tweetData['qrt'] is not None:
@@ -33,7 +32,9 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
     if tweetData['pollData'] is not None:
         content += f"<p>{msgs.genPollDisplay(tweetData['pollData'])}</p>"
         content += "</p>"
+    content += f"<code>{likesdisp}</code>\n\n"
     content = content.replace("\n","<br>")
+    
     #if media is not None:
     #    attachments.append({"type":mediatype,"url":media})
 
