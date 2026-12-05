@@ -70,7 +70,7 @@ def test_embed_Suggestive():
 def test_embed_Gif():
     resp = client.get(testGifTweet.replace("https://twitter.com",""),headers={"User-Agent":"Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"})
     assert resp.status_code==200
-    assert "convert.avif" in str(resp.data)
+    assert "/tweet_video/" in str(resp.data) and ".avif" in str(resp.data)
     assert "og:video" not in str(resp.data)
 
 def test_embed_video_direct():

@@ -3,7 +3,8 @@ import io
 from configHandler import config
 
 pathregex = re.compile("\\w{1,15}\\/(status|statuses)\\/(\\d{2,20})")
-endTCOregex = re.compile("(^.*?)[ \n]+https:\/\/t.co\/.*?$",flags=re.DOTALL)
+tweetVideoRegex = re.compile(r"https://video\.twimg\.com/tweet_video/([A-Za-z0-9_-]+)\.mp4")
+endTCOregex =re.compile("(^.*?)[ \n]+https:\/\/t.co\/.*?$",flags=re.DOTALL)
 
 def getTweetIdFromUrl(url):
     match = pathregex.search(url)
@@ -67,14 +68,18 @@ def determineEmbedTweet(tweetData):
 def mediaToGifConvert(media):
     if media['type'] != "gif":
         raise Exception("non gif passed to mediaToGifConvert")
-    if "/convert.avif?url=" in media['url']:
-        return media
     if config['config']['gifConvertAPI'] != "" and config['config']['gifConvertAPI'] != "none" and config['config']['gifConvertAPI'] != "local":
         gcApi = config['config']['gifConvertAPI']
+        if media['url'].startswith(gcApi + "/"):
+            return media
         #if gcApi == "local": # TODO
             #gcApi = f"{config['config']['url']}/gifconvert"
         vurl=media['originalUrl'] if 'originalUrl' in media else media['url']
-        media['url'] = gcApi + "/convert.avif?url=" + vurl
+        m = tweetVideoRegex.match(vurl)
+        if m:
+            media['url'] = f"{gcApi}/tweet_video/{m.group(1)}.avif"
+        else:
+            media['url'] = gcApi + "/convert.avif?url=" + vurl
     return media
 
 def clampEmbedIndex(tweetData,embedIndex):

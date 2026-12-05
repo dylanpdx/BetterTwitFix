@@ -77,14 +77,21 @@ def redir(url):
         }
     }
 
+PATH_RE = re.compile(r"^/tweet_video/([A-Za-z0-9_-]+)\.avif$")
+
 def lambda_handler(event, context):
-    if ("queryStringParameters" not in event):
-        return {
-            "statusCode": 400,
-            "body": "Invalid request!"
-        }
-    
-    url = event["queryStringParameters"].get("url","")
+    path = event.get("rawPath") or event.get("path") or ""
+    m = PATH_RE.match(path)
+    if m:
+        url = f"https://video.twimg.com/tweet_video/{m.group(1)}.mp4"
+    else:
+        if ("queryStringParameters" not in event):
+            return {
+                "statusCode": 400,
+                "body": "Invalid request!"
+            }
+        
+        url = event["queryStringParameters"].get("url","")
     try:
         if url == "":
             return {
