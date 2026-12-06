@@ -1,6 +1,6 @@
 import datetime
 import msgs
-from utils import determineEmbedTweet, determineMediaToEmbed, mediaToGifConvert, clampEmbedIndex
+from utils import determineEmbedTweet, determineMediaToEmbed, mediaToGifConvert, clampEmbedIndex, isConvertedGifUrl
 from copy import deepcopy
 from numerize import numerize
 import html
@@ -60,7 +60,7 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
                 galleryMedia.append(media)
             elif media["type"] == "gif":
                 converted = mediaToGifConvert(deepcopy(media))
-                if converted["url"] != media["url"] or "/convert.avif?url=" in media["url"]:
+                if converted["url"] != media["url"] or isConvertedGifUrl(media["url"]):
                     galleryMedia.append(media)
         if len(galleryMedia) > 0:
             allMedia = galleryMedia
@@ -75,11 +75,11 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
                 original_url = media['url']
                 if  media['type'] == "gif":
                     media = mediaToGifConvert(media)
-                if media['url'] == original_url and "/convert.avif?url=" not in media['url']:
+                if media['url'] == original_url and not isConvertedGifUrl(media['url']):
                     if gallery_mode:
                         continue
                     media['type'] = "gifv"
-                if "/convert.avif" in media['url']:
+                if isConvertedGifUrl(media['url']):
                     media['type'] = "image"
                 elif media['type'] == "gif":
                     media['type'] = "gifv"

@@ -65,6 +65,12 @@ def determineEmbedTweet(tweetData):
         return tweetData['qrt']
     return tweetData
 
+def isConvertedGifUrl(url):
+    gcApi = config['config']['gifConvertAPI']
+    if gcApi in ("", "none", "local"):
+        return False
+    return url.startswith(gcApi + "/")
+
 def mediaToGifConvert(media):
     if media['type'] != "gif":
         raise Exception("non gif passed to mediaToGifConvert")

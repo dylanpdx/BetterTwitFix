@@ -72,6 +72,7 @@ def test_embed_Gif():
     assert resp.status_code==200
     assert "/tweet_video/" in str(resp.data) and ".avif" in str(resp.data)
     assert "og:video" not in str(resp.data)
+    assert ".mp4" not in str(resp.data)
 
 def test_embed_video_direct():
     resp = client.get(testVideoTweet.replace("https://twitter.com","")+".mp4",headers={"User-Agent":"test"})

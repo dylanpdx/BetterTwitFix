@@ -15,7 +15,7 @@ import twExtract as twExtract
 from cache import addVnfToLinkCache,getVnfFromLinkCache
 import vxlogging as log
 from discordComponents import buildTweetComponents
-from utils import getTweetIdFromUrl, pathregex, determineMediaToEmbed, determineEmbedTweet, BytesIOWrapper, fixMedia, indexOfAny, mediaToGifConvert, clampEmbedIndex
+from utils import getTweetIdFromUrl, pathregex, determineMediaToEmbed, determineEmbedTweet, BytesIOWrapper, fixMedia, indexOfAny, mediaToGifConvert, clampEmbedIndex, isConvertedGifUrl
 from vxApi import getApiResponse, getApiUserResponse
 from urllib.parse import urlparse 
 from PyRTF.Elements import Document
@@ -128,7 +128,7 @@ def renderImageTweetEmbed(tweetData,imagesExtended,singleImage,appnameSuffix="",
                 images.append(extended["url"])
             elif extended["type"] == "gif":
                 converted = mediaToGifConvert(deepcopy(extended))
-                if converted["url"] != extended["url"] or "/convert.avif?url=" in converted["url"]:
+                if converted["url"] != extended["url"] or isConvertedGifUrl(converted["url"]):
                     images.append(converted["url"])
 
     if singleImage.startswith("https://pbs.twimg.com") and "?" not in singleImage:
@@ -139,7 +139,7 @@ def renderImageTweetEmbed(tweetData,imagesExtended,singleImage,appnameSuffix="",
             image = f"{image}?name=orig"
         galleryImages.append(image)
 
-    if "DiscordBot" in user_agent:
+    if "discordbot" in user_agent.lower():
         singleImage = None
 
     tweetLink=f'https://twitter.com/{tweetData["user_screen_name"]}/status/{tweetData["tweetID"]}'
