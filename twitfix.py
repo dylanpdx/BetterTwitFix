@@ -535,7 +535,7 @@ def twitfix(sub_path):
             componentData = None
             mediaList = embedTweetData["media_extended"]
             multipleNonImage = len(mediaList) > 1 and any(m["type"] != "image" for m in mediaList)
-            if "Discord" in user_agent and embedIndex == -1 and (len(mediaList) > 4 or multipleNonImage): # component embeds can show mixed media??
+            if "Discord" in user_agent and embedIndex == -1 and multipleNonImage: # component embeds only needed when there's more than one item and at least one isn't an image
                 componentData = embedTweetData
             if media['type'] == "image":
                 singleImg = embedTweetData["combinedMediaUrl"]
