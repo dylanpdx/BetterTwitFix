@@ -52,6 +52,13 @@ def test_api_mixedmedia():
     resp = client.get(testMixedMediaTweet.replace("https://twitter.com","https://api.vxtwitter.com")+"?include_txt=true",headers={"User-Agent":"test"})
     assert resp.status_code==200
 
+def test_api_image_card():
+    resp = client.get(testImageCardTweet.replace("https://twitter.com","https://api.vxtwitter.com"),headers={"User-Agent":"test"})
+    jData = resp.get_json()
+    assert resp.status_code==200
+    assert len(jData["media_extended"])==1
+    assert jData["media_extended"][0]["type"]=="image"
+
 def test_api_user():
     resp = client.get(testUser.replace("https://twitter.com","https://api.vxtwitter.com"),headers={"User-Agent":"test"})
     jData = resp.get_json()

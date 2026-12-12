@@ -166,7 +166,10 @@ def getApiResponse(tweet,include_txt=False,include_rtf=False):
                         cardData = json.loads(i['value']['string_value'])
                         media_key = cardData['component_objects']['media_1']['data']['id']
                         media_entry = cardData['media_entities'][media_key]
-                        extendedInfo = getExtendedVideoOrGifInfo(media_entry)
+                        if "video_info" in media_entry:
+                            extendedInfo = getExtendedVideoOrGifInfo(media_entry)
+                        else: #320
+                            extendedInfo = getExtendedImageInfo(media_entry)
                         media.append(extendedInfo['url'])
                         media_extended.append(extendedInfo)
                         break
