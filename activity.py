@@ -4,6 +4,49 @@ from utils import determineEmbedTweet, determineMediaToEmbed, mediaToGifConvert,
 from copy import deepcopy
 from numerize import numerize
 import html
+from urllib.parse import urlencode, urlparse
+
+def _guessImageMime(url):
+    path = urlparse(url).path.lower()
+    if path.endswith(".gif"):
+        return "image/gif"
+    if path.endswith(".png"):
+        return "image/png"
+    if path.endswith(".webp"):
+        return "image/webp"
+    return "image/jpeg"
+
+def activityToActivityPubNote(status, noteId, baseUrl):
+    account = status.get("account", {})
+    actorUrl = f"{baseUrl}/user.json?" + urlencode({
+        "screen_name": account.get("username", ""),
+        "name": account.get("display_name", ""),
+        "pfp": account.get("avatar", ""),
+    })
+    attachments = []
+    for media in status.get("media_attachments", []):
+        if media.get("type") in ("video", "gifv"):
+            mediaType = "video/mp4"
+        elif media.get("type") == "image":
+            mediaType = _guessImageMime(media["url"])
+        else:
+            continue
+        attachments.append({
+            "type": "Document",
+            "mediaType": mediaType,
+            "url": media["url"],
+        })
+    return {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "id": noteId,
+        "type": "Note",
+        "url": status.get("url"),
+        "published": status.get("created_at"),
+        "attributedTo": actorUrl,
+        "to": ["https://www.w3.org/ns/activitystreams#Public"],
+        "content": status.get("content", ""),
+        "attachment": attachments,
+    }
 
 def tweetDataToActivity(tweetData,embedIndex = -1):
     content=""

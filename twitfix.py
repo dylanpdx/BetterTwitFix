@@ -83,7 +83,9 @@ def message(text):
     return Response(rendered, mimetype='text/html',headers={"Cache-Tag": "message", "Cache-Control": "max-age=1760, public"})
 
 def activityEnabled():
-    return not ('LegacyEmbed' in user_agent or "Discord" not in user_agent) # TODO: Clean up; This is a hacky fix to make the new activity embed not trigger
+    if 'LegacyEmbed' in user_agent: # TODO: Clean up; This is a hacky fix to make the new activity embed not trigger
+        return False
+    return "Discord" in user_agent or "Fluxerbot" in user_agent
 
 def generateActivityLink(tweetData,media=None,mediatype=None,embedIndex=-1):
     if not activityEnabled():
@@ -383,8 +385,8 @@ def twitfix(sub_path):
 
     isApiRequest=subdomain=="api"
     twExtract.twStats.set_source(twExtract.twStats.SOURCE_API if isApiRequest else twExtract.twStats.SOURCE_EMBED)
-    if not isApiRequest and (subdomain=="l" or subdomain=="old") and "Discord" in user_agent:
-        user_agent = user_agent.replace("Discord","LegacyEmbed") # TODO: Clean up; This is a hacky fix to make the new activity embed not trigger
+    if not isApiRequest and (subdomain=="l" or subdomain=="old"):
+        user_agent = user_agent.replace("Discord","LegacyEmbed").replace("Fluxerbot","LegacyEmbed") # TODO: Clean up; This is a hacky fix to make the new activity embed not trigger
     if sub_path in staticFiles:
         if 'path' not in staticFiles[sub_path] or staticFiles[sub_path]["path"] == None:
             staticFiles[sub_path]["path"] = sub_path
@@ -588,6 +590,25 @@ def rendercombined():
 
 @app.route("/api/v1/statuses/<string:tweet_id>")
 def api_v1_status(tweet_id):
+    if activityseparator not in tweet_id and "Fluxerbot" in request.headers.get("User-Agent", ""):
+        abort(404) # fluxer sends just the tweet id, not the weird url we constructed, we 404 so it goes to to the regular embed / oembed (hopefully)
+    return getStatusActivity(tweet_id)
+
+@app.route("/users/<string:screen_name>/statuses/<string:tweet_id>")
+def activitypub_status(screen_name, tweet_id): # used by Fluxer
+    status = getStatusActivity(tweet_id)
+    note = activitymg.activityToActivityPubNote(status, request.base_url, config['config']['url'])
+    return Response(json.dumps(note), mimetype="application/activity+json")
+
+@app.route("/api/v2/instance")
+def api_v2_instance(): # used by Fluxer
+    return {
+        "domain": urlparse(config['config']['url']).hostname,
+        "account_domain": "x.com",
+        "title": config['config']['appname'],
+    }
+
+def getStatusActivity(tweet_id):
     twExtract.twStats.set_source(twExtract.twStats.SOURCE_ACTIVITY)
     lang = None
     try:
