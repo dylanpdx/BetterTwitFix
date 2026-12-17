@@ -98,11 +98,18 @@ def generateActivityLink(tweetData,media=None,mediatype=None,embedIndex=-1):
         # activityData is already generated here
         link = f"{config['config']['url']}/users/{tweetData['user_screen_name']}/statuses/{str(embedIndex+1)}{activityseparator}{tweetData['tweetID']}{activityseparator}{lang}"
         try:
-            activityData = compression_helper.pack(activitymg.tweetDataToActivity(tweetData,embedIndex))
+            activityData = compression_helper.pack(activitymg.tweetDataToActivity(tweetData,embedIndex,convertGifs="Fluxerbot" not in user_agent))
             if len(activityData) <= compression_helper.MAX_DATA_LEN:
                 link += activityseparator+activityData
         except Exception as e:
             log.error("Error packing activity data: "+str(e))
+        if "Fluxerbot" in user_agent:
+            # Fluxer only groups gallery images when post's url matches the page it unfurled!
+            pageUrl = f"{urlparse(config['config']['url']).scheme}://{request.host}{request.path}"
+            query = "&".join(p for p in request.query_string.decode("latin-1").split("&") if p != "" and not p.startswith("_"))
+            if query:
+                pageUrl += "?" + query
+            link += "?url=" + urllib.parse.quote(pageUrl, safe="")
         return link
     except Exception as e:
         log.error("Error generating activity link: "+str(e))
@@ -596,8 +603,11 @@ def api_v1_status(tweet_id):
 
 @app.route("/users/<string:screen_name>/statuses/<string:tweet_id>")
 def activitypub_status(screen_name, tweet_id): # used by Fluxer
-    status = getStatusActivity(tweet_id)
-    note = activitymg.activityToActivityPubNote(status, request.base_url, config['config']['url'])
+    status = getStatusActivity(tweet_id, convertGifs=False)
+    pageUrl = request.args.get("url")
+    if pageUrl is not None and urlparse(pageUrl).scheme not in ("http", "https"):
+        pageUrl = None
+    note = activitymg.activityToActivityPubNote(status, request.base_url, config['config']['url'], pageUrl=pageUrl)
     return Response(json.dumps(note), mimetype="application/activity+json")
 
 @app.route("/api/v2/instance")
@@ -608,7 +618,7 @@ def api_v2_instance(): # used by Fluxer
         "title": config['config']['appname'],
     }
 
-def getStatusActivity(tweet_id):
+def getStatusActivity(tweet_id, convertGifs=True):
     twExtract.twStats.set_source(twExtract.twStats.SOURCE_ACTIVITY)
     lang = None
     try:
@@ -643,7 +653,7 @@ def getStatusActivity(tweet_id):
         retweet = getTweetData(tweetData['retweetURL'],tlLanguage=lang)
     tweetData['retweet'] = retweet
 
-    return activitymg.tweetDataToActivity(tweetData,embedIndex)
+    return activitymg.tweetDataToActivity(tweetData,embedIndex,convertGifs=convertGifs)
 
 def oEmbedGen(description, user, video_link, ttype,providerName=None):
     if providerName == None:

@@ -6,6 +6,11 @@ from numerize import numerize
 import html
 from urllib.parse import urlencode, urlparse
 
+def _contentForFluxer(content):
+    # fluxer doesn't support these
+    return (content.replace("<blockquote>","<p>").replace("</blockquote>","</p>")
+                   .replace("<code>","<p><code>").replace("</code>","</code></p>"))
+
 def _guessImageMime(url):
     path = urlparse(url).path.lower()
     if path.endswith(".gif"):
@@ -16,7 +21,7 @@ def _guessImageMime(url):
         return "image/webp"
     return "image/jpeg"
 
-def activityToActivityPubNote(status, noteId, baseUrl):
+def activityToActivityPubNote(status, noteId, baseUrl, pageUrl=None):
     account = status.get("account", {})
     actorUrl = f"{baseUrl}/user.json?" + urlencode({
         "screen_name": account.get("username", ""),
@@ -25,30 +30,31 @@ def activityToActivityPubNote(status, noteId, baseUrl):
     })
     attachments = []
     for media in status.get("media_attachments", []):
+        url = media["url"]
         if media.get("type") in ("video", "gifv"):
             mediaType = "video/mp4"
         elif media.get("type") == "image":
-            mediaType = _guessImageMime(media["url"])
+            mediaType = _guessImageMime(url)
         else:
             continue
         attachments.append({
             "type": "Document",
             "mediaType": mediaType,
-            "url": media["url"],
+            "url": url,
         })
     return {
         "@context": "https://www.w3.org/ns/activitystreams",
         "id": noteId,
         "type": "Note",
-        "url": status.get("url"),
+        "url": pageUrl or status.get("url"),
         "published": status.get("created_at"),
         "attributedTo": actorUrl,
         "to": ["https://www.w3.org/ns/activitystreams#Public"],
-        "content": status.get("content", ""),
+        "content": _contentForFluxer(status.get("content", "")),
         "attachment": attachments,
     }
 
-def tweetDataToActivity(tweetData,embedIndex = -1):
+def tweetDataToActivity(tweetData,embedIndex = -1,convertGifs = True):
     content=""
 
     likes = tweetData['likes']
@@ -93,13 +99,13 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
     gallery_mode = False
     embedIndex = clampEmbedIndex(embedTweetData,embedIndex)
     if embedIndex >= 0:
-        allMedia = [determineMediaToEmbed(embedTweetData,embedIndex)]
+        allMedia = [determineMediaToEmbed(embedTweetData,embedIndex,convertGif=convertGifs)]
     elif len(allMedia) > 0 and allMedia[0]["type"] == "video":
         allMedia = [allMedia[0]]
     else:
         galleryMedia = []
         for media in allMedia:
-            if media["type"] == "image":
+            if media["type"] == "image" or (media["type"] == "gif" and not convertGifs):
                 galleryMedia.append(media)
             elif media["type"] == "gif":
                 converted = mediaToGifConvert(deepcopy(media))
@@ -109,11 +115,13 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
             allMedia = galleryMedia
             gallery_mode = True
         elif len(allMedia) > 0:
-            allMedia = [determineMediaToEmbed(embedTweetData)]
+            allMedia = [determineMediaToEmbed(embedTweetData,convertGif=convertGifs)]
 
     for media in allMedia:
         if media is not None:
             media = deepcopy(media)
+            if media['type'] == "gif" and not convertGifs:
+                media['type'] = "gifv"
             if media['type'] == "gif":
                 original_url = media['url']
                 if  media['type'] == "gif":
