@@ -599,7 +599,7 @@ def rendercombined():
 def api_v1_status(tweet_id):
     if activityseparator not in tweet_id and "Fluxerbot" in request.headers.get("User-Agent", ""):
         abort(404) # fluxer sends just the tweet id, not the weird url we constructed, we 404 so it goes to to the regular embed / oembed (hopefully)
-    return getStatusActivity(tweet_id)
+    return getStatusActivity(tweet_id), {"Cache-Tag": "activity"}
 
 @app.route("/users/<string:screen_name>/statuses/<string:tweet_id>")
 def activitypub_status(screen_name, tweet_id): # used by Fluxer
@@ -608,7 +608,7 @@ def activitypub_status(screen_name, tweet_id): # used by Fluxer
     if pageUrl is not None and urlparse(pageUrl).scheme not in ("http", "https"):
         pageUrl = None
     note = activitymg.activityToActivityPubNote(status, request.base_url, config['config']['url'], pageUrl=pageUrl)
-    return Response(json.dumps(note), mimetype="application/activity+json")
+    return Response(json.dumps(note), mimetype="application/activity+json",headers={"Cache-Tag": "activity"})
 
 @app.route("/api/v2/instance")
 def api_v2_instance(): # used by Fluxer
@@ -616,7 +616,7 @@ def api_v2_instance(): # used by Fluxer
         "domain": urlparse(config['config']['url']).hostname,
         "account_domain": "x.com",
         "title": config['config']['appname'],
-    }
+    }, {"Cache-Tag": "activity"}
 
 def getStatusActivity(tweet_id, convertGifs=True):
     twExtract.twStats.set_source(twExtract.twStats.SOURCE_ACTIVITY)
