@@ -98,7 +98,7 @@ def generateActivityLink(tweetData,media=None,mediatype=None,embedIndex=-1):
         # activityData is already generated here
         link = f"{config['config']['url']}/users/{tweetData['user_screen_name']}/statuses/{str(embedIndex+1)}{activityseparator}{tweetData['tweetID']}{activityseparator}{lang}"
         try:
-            activityData = compression_helper.pack(activitymg.tweetDataToActivity(tweetData,embedIndex,convertGifs="Fluxerbot" not in user_agent))
+            activityData = compression_helper.pack(activitymg.tweetDataToActivity(tweetData,embedIndex))
             if len(activityData) <= compression_helper.MAX_DATA_LEN:
                 link += activityseparator+activityData
         except Exception as e:
@@ -603,7 +603,7 @@ def api_v1_status(tweet_id):
 
 @app.route("/users/<string:screen_name>/statuses/<string:tweet_id>")
 def activitypub_status(screen_name, tweet_id): # used by Fluxer
-    status = getStatusActivity(tweet_id, convertGifs=False)
+    status = getStatusActivity(tweet_id)
     pageUrl = request.args.get("url")
     if pageUrl is not None and urlparse(pageUrl).scheme not in ("http", "https"):
         pageUrl = None
@@ -618,7 +618,7 @@ def api_v2_instance(): # used by Fluxer
         "title": config['config']['appname'],
     }, {"Cache-Tag": "activity"}
 
-def getStatusActivity(tweet_id, convertGifs=True):
+def getStatusActivity(tweet_id):
     twExtract.twStats.set_source(twExtract.twStats.SOURCE_ACTIVITY)
     lang = None
     try:
@@ -653,7 +653,7 @@ def getStatusActivity(tweet_id, convertGifs=True):
         retweet = getTweetData(tweetData['retweetURL'],tlLanguage=lang)
     tweetData['retweet'] = retweet
 
-    return activitymg.tweetDataToActivity(tweetData,embedIndex,convertGifs=convertGifs)
+    return activitymg.tweetDataToActivity(tweetData,embedIndex)
 
 def oEmbedGen(description, user, video_link, ttype,providerName=None):
     if providerName == None:

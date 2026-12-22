@@ -23,6 +23,8 @@ def _guessImageMime(url):
         return "image/png"
     if path.endswith(".webp"):
         return "image/webp"
+    if path.endswith(".avif"):
+        return "image/avif"
     return "image/jpeg"
 
 def activityToActivityPubNote(status, noteId, baseUrl, pageUrl=None):
@@ -71,7 +73,7 @@ def activityToActivityPubNote(status, noteId, baseUrl, pageUrl=None):
         "attachment": attachments,
     }
 
-def tweetDataToActivity(tweetData,embedIndex = -1,convertGifs = True):
+def tweetDataToActivity(tweetData,embedIndex = -1):
     content=""
 
     likes = tweetData['likes']
@@ -116,13 +118,13 @@ def tweetDataToActivity(tweetData,embedIndex = -1,convertGifs = True):
     gallery_mode = False
     embedIndex = clampEmbedIndex(embedTweetData,embedIndex)
     if embedIndex >= 0:
-        allMedia = [determineMediaToEmbed(embedTweetData,embedIndex,convertGif=convertGifs)]
+        allMedia = [determineMediaToEmbed(embedTweetData,embedIndex)]
     elif len(allMedia) > 0 and allMedia[0]["type"] == "video":
         allMedia = [allMedia[0]]
     else:
         galleryMedia = []
         for media in allMedia:
-            if media["type"] == "image" or (media["type"] == "gif" and not convertGifs):
+            if media["type"] == "image":
                 galleryMedia.append(media)
             elif media["type"] == "gif":
                 converted = mediaToGifConvert(deepcopy(media))
@@ -132,13 +134,11 @@ def tweetDataToActivity(tweetData,embedIndex = -1,convertGifs = True):
             allMedia = galleryMedia
             gallery_mode = True
         elif len(allMedia) > 0:
-            allMedia = [determineMediaToEmbed(embedTweetData,convertGif=convertGifs)]
+            allMedia = [determineMediaToEmbed(embedTweetData)]
 
     for media in allMedia:
         if media is not None:
             media = deepcopy(media)
-            if media['type'] == "gif" and not convertGifs:
-                media['type'] = "gifv"
             if media['type'] == "gif":
                 original_url = media['url']
                 if  media['type'] == "gif":
