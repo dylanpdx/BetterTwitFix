@@ -4,12 +4,16 @@ from utils import determineEmbedTweet, determineMediaToEmbed, mediaToGifConvert,
 from copy import deepcopy
 from numerize import numerize
 import html
+import re
 from urllib.parse import urlencode, urlparse
 
+def _quoteLines(match):
+    return "<p>" + "<br>".join("&gt; " + line for line in match.group(1).split("<br>")) + "</p>"
+
 def _contentForFluxer(content):
-    # fluxer doesn't support these
-    return (content.replace("<blockquote>","<p>").replace("</blockquote>","</p>")
-                   .replace("<code>","<p><code>").replace("</code>","</code></p>"))
+    # fluxer doesn't support these ( except blockquote which is replaced with >)
+    content = re.sub(r"<blockquote>(.*?)</blockquote>", _quoteLines, content, flags=re.DOTALL)
+    return content.replace("<code>","<p><code>").replace("</code>","</code></p>")
 
 def _guessImageMime(url):
     path = urlparse(url).path.lower()
@@ -42,6 +46,19 @@ def activityToActivityPubNote(status, noteId, baseUrl, pageUrl=None):
             "mediaType": mediaType,
             "url": url,
         })
+        # TEMPORARY: Fluxer has no thumbnail field, it uses the first other image in the post as a video's thumbnail
+        # Remove if it causes issues / when it's fixed on Fluxer's end
+        # See https://github.com/dylanpdx/BetterTwitFix/issues/321#issuecomment-7833178400
+        # https://feedback.fluxer.com/p/5481/activitypub-video-embeds-have-no-thumbnail-on-mobile
+
+        preview = media.get("preview_url")
+        if mediaType == "video/mp4" and preview and preview != url:
+            attachments.append({
+                "type": "Document",
+                "mediaType": _guessImageMime(preview),
+                "url": preview,
+            })
+        ###
     return {
         "@context": "https://www.w3.org/ns/activitystreams",
         "id": noteId,
