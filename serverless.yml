@@ -47,7 +47,7 @@ plugins:
 functions:
   vxTwitterApp:
     handler: wsgi_handler.handler
-    url: true
+    url: false
     timeout: 10
     memorySize: 512
     layers:
