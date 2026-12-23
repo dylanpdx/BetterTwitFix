@@ -8,7 +8,8 @@ import re
 from urllib.parse import urlencode, urlparse
 
 def _quoteLines(match):
-    return "<p>" + "<br>".join("&gt; " + line for line in match.group(1).split("<br>")) + "</p>"
+    # pre tag is required for Fluxer
+    return "<p>" + "<br>".join("<pre>&gt;</pre> " + line for line in match.group(1).split("<br>")) + "</p>"
 
 def _contentForFluxer(content):
     # fluxer doesn't support these ( except blockquote which is replaced with >)
