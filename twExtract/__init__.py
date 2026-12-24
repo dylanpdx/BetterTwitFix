@@ -323,6 +323,7 @@ def _graphqlWithTokens(query, idInput, workaroundTokens, handle):
         raise TwExtractError(400, f"{name}: Extract error (no tokens defined)")
     requestUrl = _graphqlUrl(query, idInput)
     lastError = None
+    restricted = None
     for authToken in random.sample(tokens, len(tokens)):
         try:
             response = _graphqlGet(query, requestUrl, authToken)
@@ -335,11 +336,13 @@ def _graphqlWithTokens(query, idInput, workaroundTokens, handle):
                 raise TwExtractError(error.get("code", 400), error.get("message", "Unknown error"))
             return handle(output)
         except Exception as e:
-            if _isFinalUserError(e):
+            if 'age-restricted' in str(e):
+                restricted = e
+            elif _isFinalUserError(e) and not restricted:
                 raise
             print(f"[{name}] Request failed: {e}")
             lastError = e
-    raise TwExtractError(400, f"{name}: all tokens failed. Last error: {lastError}")
+    raise restricted or TwExtractError(400, f"{name}: all tokens failed. Last error: {lastError}")
 
 def extractUserGraphql(query, userInput, workaroundTokens):
     def handle(output):

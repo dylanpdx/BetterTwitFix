@@ -120,6 +120,11 @@ def _mockUsers(monkeypatch, *users):
 
 ageRestricted = {"__typename": "UserUnavailable", "message": "User is age-restricted"}
 
+def test_twextract_ageRestrictedTriesOtherTokens(monkeypatch):
+    user = {"__typename": "User"}
+    _mockUsers(monkeypatch, ageRestricted, user)
+    assert twExtract.extractUser(testUser, ["a", "b"])["data"]["user"]["result"] == user
+
 def test_failedUserEmbedLinksToProfile(monkeypatch):
     _mockUsers(monkeypatch, ageRestricted, None)
     monkeypatch.setitem(twitfix.config["config"], "workaroundTokens", "a,b")
