@@ -11,6 +11,7 @@ tweetSuspended="This Tweet is from a suspended account."
 videoDescLimit=220
 tweetDescLimit=340
 providerLimit=220
+communityNoteMarker="⚠️ Has community note"
 
 def getFailedToScan():
     msg = failedToScan;
@@ -53,7 +54,7 @@ def formatProvider(base,vnf):
     likes = genLikesDisplay(vnf)
     finalText += "\n" + likes
     if ('communityNote' in vnf and vnf['communityNote'] != None):
-        finalText += "\n⚠️ Has community note"
+        finalText += "\n" + communityNoteMarker
     if len(finalText) > providerLimit:
         finalText = base
     return finalText

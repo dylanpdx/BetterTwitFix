@@ -84,6 +84,10 @@ def tweetDataToActivity(tweetData,embedIndex = -1):
     if tweetData['replyingTo'] is not None:
         content += f"<blockquote>↪️ <i>Replying to @{tweetData['replyingTo']}</i></blockquote>"
 
+    # above the text, so long posts don't cut it off
+    if tweetData.get('communityNote') is not None:
+        content += f"<blockquote><i>{msgs.communityNoteMarker}</i></blockquote>"
+
     # TODO: for long posts, maybe cap mainText to 2000 chars so the likes display can fit?
     mainText = html.escape(tweetData['text'])
     if tweetData["translation"] is not None:
