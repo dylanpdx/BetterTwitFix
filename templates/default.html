@@ -4,11 +4,11 @@
     <title>{{ appname }}</title>
     <meta content="{{ appname }}" property="og:title" />
     <meta content="{{ message }}" property="og:description" />
-    <meta content="{{ repo }}" property="og:url" />
+    <meta content="{{ link }}" property="og:url" />
     <meta content="{{ color }}"  name="theme-color" />
-    <meta http-equiv = "refresh" content = "0; url = {{ repo }}" />
+    <meta http-equiv = "refresh" content = "0; url = {{ link }}" />
 {% endblock %}
 
 {% block body %}
-    You will be redirected to this projects github page in a moment. <a href="{{ repo }}">Or click here.</a>
+    You will be redirected in a moment. <a href="{{ link }}">Or click here.</a>
 {% endblock %}

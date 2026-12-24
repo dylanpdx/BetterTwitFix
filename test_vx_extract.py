@@ -1,4 +1,6 @@
 import os
+from itertools import cycle
+from types import SimpleNamespace
 
 import twExtract
 import utils
@@ -111,3 +113,21 @@ def test_twextract_NSFW_TweetExtract():
 def test_twextract_feed():
     tweets = twExtract.extractUserFeedFromId(testUserID,workaroundTokens=tokens) # For now just test that there's no error
     assert len(tweets)>0
+
+def _mockUsers(monkeypatch, *users):
+    responses = cycle([{"data": {key: {"result": user} for key in ["user", "users", "user_result"]}} for user in users])
+    monkeypatch.setattr(twExtract, "_graphqlGet", lambda *args: SimpleNamespace(status_code=200, headers={}, json=lambda: next(responses)))
+
+ageRestricted = {"__typename": "UserUnavailable", "message": "User is age-restricted"}
+
+def test_twextract_ageRestrictedTriesOtherTokens(monkeypatch):
+    user = {"__typename": "User"}
+    _mockUsers(monkeypatch, ageRestricted, user)
+    assert twExtract.extractUser(testUser, ["a", "b"])["data"]["user"]["result"] == user
+
+def test_failedUserEmbedLinksToProfile(monkeypatch):
+    _mockUsers(monkeypatch, ageRestricted, None)
+    monkeypatch.setitem(twitfix.config["config"], "workaroundTokens", "a,b")
+    html = twitfix.app.test_client().get("/jack").get_data(as_text=True)
+    assert "User is age-restricted" in html
+    assert '<meta content="https://twitter.com/jack" property="og:url" />' in html
