@@ -72,13 +72,13 @@ def isValidUserAgent(user_agent):
         return True
     return False
 
-def message(text):
+def message(text,link=None):
     rendered = render_template(
         'default.html', 
         message = text, 
         color   = config['config']['color'], 
         appname = config['config']['appname'], 
-        repo    = config['config']['repo'], 
+        link    = link or config['config']['repo'], 
         url     = config['config']['url'] )
     return Response(rendered, mimetype='text/html',headers={"Cache-Tag": "message", "Cache-Control": "max-age=1760, public"})
 
@@ -419,7 +419,7 @@ def twitfix(sub_path):
                     if 'not found' in e.msg:
                         status=404
                     return Response(json.dumps({"error": e.msg}), status=status,mimetype='application/json')
-                return message("Error getting user data: "+str(e.msg))
+                return message("Error getting user data: "+str(e.msg),f"https://twitter.com/{username}")
             if isApiRequest:
                 if userData is None:
                     abort(404)
