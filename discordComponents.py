@@ -2,6 +2,7 @@ import json
 from copy import deepcopy
 from configHandler import config
 from utils import mediaToGifConvert
+import msgs
 
 media_per_post = 10
 max_size = 2000
@@ -36,6 +37,8 @@ def buildTweetComponents(tweetData, embedTweetData, desc, tweetLink, page=1):
     header = [
         {"type":10,"content":f"**{tweetData['user_name']} (@{tweetData['user_screen_name']})**"},
     ]
+    if tweetData.get('communityNote') is not None:
+        header.append({"type":10,"content":f"-# {msgs.communityNoteMarker}"})
     if (len(desc)>max_size):
         desc = desc[:2000]+"..."
     descComponent = {"type":10,"content":desc}
