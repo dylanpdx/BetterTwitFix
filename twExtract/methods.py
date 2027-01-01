@@ -18,7 +18,28 @@ AUTH_REQUIRED = "required" # login only
 AUTH_OPTIONAL = "optional" # login and logout
 AUTH_NONE = "none" # never use tokens
 
-## parse
+# tweet get fail reason
+MISSING = "missing" # 404
+RESTRICTED = "restricted" # nsfw?
+UNAVAILABLE = "unavailable" # protected/suspended/???
+
+FINAL_REASONS = ("Protected", "Suspended") # reasons that basically trigger a "stop checking!!"
+
+# hopefully this logic catches non existing tweets vs restricted/unavalable ones. best case it returns None when everything looks good
+def _blocked_result(result):
+    typename = result.get('__typename')
+    if typename == 'TweetTombstone':
+        text = ((result.get('tombstone') or {}).get('text') or {}).get('text', 'tombstone')
+        return {'error':'Tweet restricted: '+text, 'status':RESTRICTED}
+    if typename == 'TweetUnavailable':
+        reason = result.get('reason')
+        status = UNAVAILABLE if reason in FINAL_REASONS else RESTRICTED
+        return {'error':f'Tweet unavailable: {reason}' if reason else 'Tweet unavailable', 'status':status}
+    return None
+
+def _missing_result():
+    return {'error':'Tweet does not exist', 'status':MISSING}
+
 def _unwrap_visibility(result):
     if result.get('__typename') == 'TweetWithVisibilityResults':
         return result['tweet']
@@ -27,14 +48,15 @@ def _unwrap_visibility(result):
 
 def parse_results_list(output, twid, results_key='tweet_results'):
     for entry in output['data'][results_key]:
+        if entry == {}:
+            return _missing_result()
         if 'result' not in entry:
             print("Tweet result not found in entry")
             continue
         result = _unwrap_visibility(entry['result'])
-        if result.get('__typename') == 'TweetUnavailable':
-            if 'reason' in result:
-                return {'error':'Tweet unavailable: '+result['reason']}
-            return {'error':'Tweet unavailable'}
+        blocked = _blocked_result(result)
+        if blocked:
+            return blocked
         if result.get('rest_id') == twid:
             return result
     return None
@@ -52,17 +74,19 @@ def parse_timeline(output, twid, root, type_key='__typename', item_key='content'
         item = content.get(item_key, {})
         if item.get('__typename') != 'TimelineTweet':
             continue
-        result = item[results_key]['result']
-        if result.get('__typename') == 'Tweet' and result.get('rest_id') == twid:
+        result = _unwrap_visibility(item.get(results_key, {}).get('result', {}))
+        if result.get('rest_id') == twid:
             return result
     return None
 
 def parse_single_result(output, twid, results_key='tweetResult'):
-    result = _unwrap_visibility(output['data'][results_key]['result'])
-    if result.get('__typename') == 'TweetUnavailable':
-        if 'reason' in result:
-            raise TwExtractError(400, "Extract error: "+result['reason'])
-        raise TwExtractError(400, "Extract error: Tweet unavailable")
+    entry = output['data'][results_key]
+    if entry == {}:
+        return _missing_result()
+    result = _unwrap_visibility(entry['result'])
+    blocked = _blocked_result(result)
+    if blocked:
+        return blocked
     if result.get('rest_id') != twid:
         return None
     if 'card' in result and 'legacy' in result['card']:
