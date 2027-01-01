@@ -17,6 +17,8 @@ requestUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20
 
 bearerTokens=[bearer,v2bearer,androidBearer]
 
+maxRestrictedTokens = 3
+
 guestToken=None
 guestTokenUses=0
 pathregex = r"\w{1,15}\/(status|statuses)\/(\d{2,20})"
@@ -235,6 +237,9 @@ def extractStatusGraphql(query, url, workaroundTokens=None, tlLanguage=None):
     guestToken = getGuestToken() if query["guest_token"] and tokens == [None] else None
 
     lastError = None
+    rateLimited = False
+    restricted = None
+    restrictedCount = 0
     for authToken in tokens:
         resultstatus = twStats.EXCEPTION
         rateLimitRemaining = None
@@ -245,6 +250,7 @@ def extractStatusGraphql(query, url, workaroundTokens=None, tlLanguage=None):
             print(f"[{name}] Rate limit remaining: {rateLimitRemaining}")
             if response.status_code == 429:
                 resultstatus = twStats.RATE_LIMITED
+                rateLimited = True
                 raise TwExtractError(400, f"{name}: rate limit reached")
             resultstatus = twStats.BAD_RESPONSE # this can happen with a 429
             output = response.json()
@@ -252,25 +258,33 @@ def extractStatusGraphql(query, url, workaroundTokens=None, tlLanguage=None):
                 resultstatus = twStats.API_ERROR
                 raise TwExtractError(400, f"{name}: errors in output - {json.dumps(output['errors'])}")
             resultstatus = twStats.PARSE_ERROR
-            try:
-                tweet = query["parser"](output, twid, **query["parser_args"])
-            except TwExtractError:
-                resultstatus = twStats.UNAVAILABLE
-                raise
+            tweet = query["parser"](output, twid, **query["parser_args"])
             if tweet is None:
                 resultstatus = twStats.NOT_FOUND
                 print(f"[{name}] Tweet 404")
                 return {'error':'Tweet not found (404); May be due to invalid tweet, changes in Twitter\'s API, or a protected account.'}
-            resultstatus = twStats.UNAVAILABLE if 'error' in tweet else twStats.OK # note: ERROR not ERROR(S), set in methods.py parser i.e parse_results_list
-            # maybe eventually refactor this so that i don't get confused between error/errors
-            return tweet
+            if 'error' not in tweet: # note: ERROR not ERROR(S), set in methods.py parser i.e parse_results_list
+                # maybe eventually refactor this so that i don't get confused between error/errors
+                resultstatus = twStats.OK
+                return tweet
+            resultstatus = {MISSING: twStats.MISSING, RESTRICTED: twStats.RESTRICTED}.get(tweet['status'], twStats.UNAVAILABLE)
+            print(f"[{name}] {tweet['error']}")
+            if tweet['status'] != RESTRICTED:
+                return tweet
+            # the tweet exists, another account might be allowed to see it?
+            restricted = tweet
+            restrictedCount += 1
+            if restrictedCount >= maxRestrictedTokens:
+                break
         except Exception as e:
             print(f"[{name}] Request failed: {e}")
             lastError = e
             continue
         finally:
             twStats.record(name, resultstatus, (time.monotonic() - start) * 1000, rateLimitRemaining)
-    raise TwExtractError(400, f"{name}: all tokens failed. Last error: {lastError}")
+    if restricted:
+        return restricted
+    raise TwExtractError(429 if rateLimited else 400, f"{name}: all tokens failed. Last error: {lastError}")
 
 def fixTweetData(tweet):
     try:
@@ -288,23 +302,43 @@ def fixTweetData(tweet):
         pass
     return tweet
 
+def _statusError(blocked, missingCount, rateLimited):
+    if blocked:
+        return TwExtractError(403, blocked['error'])
+    if missingCount >= 2:
+        return TwExtractError(404, "Tweet does not exist")
+    if rateLimited:
+        return TwExtractError(429, "Rate limited")
+    return TwExtractError(400, "Extract error")
+
 def extractStatus(url,workaroundTokens=None,tlLanguage=None):
     methods = GET_METHODS if tlLanguage is None else GET_METHODS_TL
     start = time.monotonic()
+    blocked = None
+    missingCount = 0
+    rateLimited = False
     for tried, method in enumerate(methods, 1):
         try:
             result = extractStatusGraphql(method, url, workaroundTokens, tlLanguage=tlLanguage)
             if 'legacy' not in result:
-                print(f"{method['name']} method failed: Legacy not found for {url}")
+                status = result.get('status')
+                if status == MISSING:
+                    missingCount += 1
+                elif status == UNAVAILABLE or (status == RESTRICTED and blocked is None):
+                    blocked = result
+                print(f"{method['name']} method failed: {result.get('error', 'Legacy not found')} for {url}")
                 # try another method
                 continue
             twStats.record_status(method['name'], True, (time.monotonic() - start) * 1000, tried)
             return fixTweetData(result)
         except Exception as e:
+            rateLimited = rateLimited or getattr(e, 'code', None) == 429
             print(f"{method['name']} method failed: {str(e)} for {url}")
             continue
     twStats.record_status(None, False, (time.monotonic() - start) * 1000, len(methods))
-    raise TwExtractError(400, "Extract error")
+    error = _statusError(blocked, missingCount, rateLimited)
+    print(f"extractStatus failed ({error.code}): {error} for {url}")
+    raise error
 
 def _isFinalUserError(e): # this user is p much a dead end 
     return isinstance(e, TwExtractError) and (e.code == 404 or 'suspended' in e.msg or e.msg == 'User not found.')

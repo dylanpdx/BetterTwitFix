@@ -30,6 +30,8 @@ RATE_LIMITED = "ratelimited"
 API_ERROR = "api_error"
 BAD_RESPONSE = "bad_response"
 PARSE_ERROR = "parse_error"
+MISSING = "missing"
+RESTRICTED = "restricted"
 EXCEPTION = "exception"
 
 def _printlog(directives, fields):
